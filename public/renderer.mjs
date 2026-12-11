@@ -56,16 +56,21 @@ float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float nnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 vec4 legacyProfile(vec4 a,vec4 b){
  float d=a.y,lens=a.z,len=a.w,kind=b.z;
- float raw=mix((.003+d*.015)*min(1.,len/.35),(.007+d*.10)*min(1.,len/1.65),kind);
- float baked=mix((.012+d*.07)*min(1.,len/.35),(.097+d*.30)*min(1.,len/1.65),kind);
- float width=max(.00001,mix(raw,baked,uBake)*lens),q=abs(a.x)/width;
- float ear=(.008+d*.012+uBake*(.027+d*.045))*lens*mix(.18,1.,kind);
- float lift=a.x>0.?ear:ear*.13;
- float drop=mix(.027+d*.15,.027+d*.045,uBake)*lens*mix(.38,1.,kind);
- float wall=pow(min(q,1.),3.1),inside=1.-step(1.,q);
- float reach=1.-smoothstep(.035,.10,max(0.,abs(a.x)-baked*lens));
- float delta=inside*(-drop*(1.-wall)+lift*wall+uBake*.022*(1.-q*q)*lens)+(1.-inside)*lift*exp(-(abs(a.x)-width)/(.048+uBake*.08))*reach;
- return vec4(delta,inside,exp(-abs(abs(a.x)-width)/(.023+uBake*.025))*lens*reach,width);
+ // Stronger opening width, especially on expansion cuts
+ float raw=mix((.004+d*.018)*min(1.,len/.35),(.009+d*.13)*min(1.,len/1.4),kind);
+ float baked=mix((.016+d*.08)*min(1.,len/.35),(.14+d*.42)*min(1.,len/1.4),kind);
+ float width=max(.0001,mix(raw,baked,uBake)*lens),q=abs(a.x)/width;
+ // Stronger asymmetric ear on the undercut side for expansion cuts
+ float earBase=(.012+d*.016)*lens;
+ float earBake=(.055+d*.09)*lens*smoothstep(.25,.85,kind);
+ float ear=mix(earBase,earBake,uBake);
+ float lift=a.x>0.?ear:ear*.12;
+ // Deeper drop / opening
+ float drop=mix(.038+d*.20,.045+d*.07,uBake)*lens*mix(.35,1.,kind);
+ float wall=pow(min(q,1.),2.6),inside=1.-step(1.,q);
+ float reach=1.-smoothstep(.04,.12,max(0.,abs(a.x)-baked*lens));
+ float delta=inside*(-drop*(1.-wall)+lift*wall+uBake*.035*(1.-q*q)*lens)+(1.-inside)*lift*exp(-(abs(a.x)-width)/(.05+uBake*.1))*reach;
+ return vec4(delta,inside,exp(-abs(abs(a.x)-width)/(.025+uBake*.03))*lens*reach,width);
 }
 // Opened skin follows the crown; only a shallow torn crust edge rises above it.
 vec2 bakedParts(vec4 a,vec4 b){
